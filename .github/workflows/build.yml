@@ -1,0 +1,30 @@
+name: Build KOReader Bookeen
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build KOReader for Bookeen
+        run: |
+          mkdir -p out && chmod 777 out
+          docker volume create lev-ko
+          docker run --rm --user root -v lev-ko:/src koreader/kobookeen:5.0.0-22.04 chown ko:ko /src
+          docker run --rm -v lev-ko:/src -v "$PWD/out:/out" koreader/kobookeen:5.0.0-22.04 bash -lc '
+            set -e
+            cd /src
+            git clone --depth 1 https://github.com/koreader/koreader.git
+            cd koreader && git submodule update --init --depth 1 base
+            ./kodev fetch-thirdparty
+            ./kodev build bookeen
+            ./kodev release bookeen
+            cp koreader-bookeen-*.zip /out/
+          '
+
+      - name: Upload ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: koreader-bookeen
+          path: out/koreader-bookeen-*.zip
